@@ -19,7 +19,7 @@ export default function SiteHeader() {
 
   return (
     <header className="absolute z-40 top-[calc(var(--pad)*2)] left-[calc(var(--pad)*2)] mix-blend-difference text-white whitespace-nowrap">
-      <h1 className="-mt-[0.1em] -ml-[0.04em] text-[30px] xl:text-[60px] font-extralight leading-none mono:tracking-[-0.04em]">
+      <h1 className="-mt-[0.1em] -ml-[0.04em] text-[30px] xl:text-[60px] font-extralight leading-none">
         {site.name}
       </h1>
       <p className="mt-[5px] font-light">{site.label}</p>

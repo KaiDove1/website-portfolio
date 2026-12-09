@@ -45,7 +45,7 @@ const BACKGROUNDS = {
 };
 
 export default function Shell() {
-  const { isDark, isMono } = useTheme();
+  const { isDark } = useTheme();
   const page = usePage();
   const hostRef = useRef(null);
   const scrollerRef = useRef(null);
@@ -79,10 +79,6 @@ export default function Shell() {
   useEffect(() => {
     bgRef.current?.setTheme?.(isDark);
   }, [isDark]);
-
-  useEffect(() => {
-    bgRef.current?.setStyle?.(isMono);
-  }, [isMono]);
 
   // Once the curtain lifts, keyboard focus goes to the scroller.
   useEffect(() => {

@@ -18,15 +18,13 @@
 
 /* Variants keyed to the <html> attributes set by ThemeContext (not to the OS). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
-@custom-variant mono (&:where([data-font="mono"], [data-font="mono"] *));
 
-/* Expose the tokens to Tailwind: bg-surface, text-ink, font-sans, font-mono, ease-smooth.
+/* Expose the tokens to Tailwind: bg-surface, text-ink, font-sans, ease-smooth.
    `inline` makes the utilities reference the runtime variable, so theme switching works. */
 @theme inline {
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --ease-smooth: cubic-bezier(0.1, 0.4, 0.2, 1);
 }
 
@@ -49,10 +47,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-size-adjust: none;
-  }
-
-  [data-font="mono"] body {
-    font-family: var(--font-mono);
   }
 }
 

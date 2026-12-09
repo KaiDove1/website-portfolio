@@ -1,10 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
 /**
- * Two independent presentation switches, mirrored as attributes on <html> so CSS can
- * react to them:
- *   theme: 'light' | 'dark'   → data-theme
- *   font:  'sans'  | 'mono'   → data-font    (Monospaced mode)
+ * The light/dark theme, mirrored as data-theme on <html> so CSS can react to it.
  * Nothing is written to localStorage until the visitor picks something: until then the
  * theme follows the OS setting, live. index.html applies the same logic before first
  * paint to avoid a flash, so the two must stay in sync.
@@ -12,7 +9,6 @@ import { createContext, useContext, useEffect, useState } from 'react';
 const ThemeContext = createContext(null);
 
 const THEME_KEY = 'portfolio-theme';
-const FONT_KEY = 'portfolio-font';
 
 function readStored(key, allowed) {
   try {
@@ -38,15 +34,10 @@ export function ThemeProvider({ children }) {
   const storedTheme = readStored(THEME_KEY, ['light', 'dark']);
   const [theme, setThemeState] = useState(() => storedTheme ?? (osPrefersDark() ? 'dark' : 'light'));
   const [themeChosen, setThemeChosen] = useState(() => storedTheme !== null);
-  const [font, setFontState] = useState(() => readStored(FONT_KEY, ['sans', 'mono']) ?? 'sans');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-font', font);
-  }, [font]);
 
   // Follow the OS until the visitor chooses a theme themselves.
   useEffect(() => {
@@ -63,20 +54,11 @@ export function ThemeProvider({ children }) {
     persist(THEME_KEY, next);
   };
 
-  const setFont = (next) => {
-    setFontState(next);
-    persist(FONT_KEY, next);
-  };
-
   const value = {
     theme,
     isDark: theme === 'dark',
     setTheme,
     toggleTheme: () => setTheme(theme === 'light' ? 'dark' : 'light'),
-    font,
-    isMono: font === 'mono',
-    setFont,
-    toggleFont: () => setFont(font === 'sans' ? 'mono' : 'sans'),
   };
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

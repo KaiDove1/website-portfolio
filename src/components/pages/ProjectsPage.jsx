@@ -48,7 +48,7 @@ export function TitleList({ items }) {
                 onBlur: () => setPreview(null),
               })}
             >
-              <h2 className="font-extralight text-[clamp(22px,6.5vw,60px)] leading-[0.95] text-balance [text-box:trim-both_cap_alphabetic] mono:tracking-[-0.04em]">
+              <h2 className="font-extralight text-[clamp(22px,6.5vw,60px)] leading-[0.95] text-balance [text-box:trim-both_cap_alphabetic]">
                 {title}
               </h2>
               <p className="mt-[2vw] md:mt-[15px] leading-normal">{info}</p>

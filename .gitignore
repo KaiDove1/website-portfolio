@@ -34,3 +34,8 @@ tmpclaude-*
 
 # personal files kept on this machine only (e.g. resume source)
 /private
+
+# local env and IDE/tooling folders
+.env
+.idea/
+.firebase/

@@ -1,6 +1,6 @@
 /*
  * Visual + behaviour check. Builds the site, serves dist/ with `vite preview`, screenshots every
- * page in light / dark / monospaced and at phone + tablet sizes, clicks through the nav and the
+ * page in light / dark and at phone + tablet sizes, clicks through the nav and the
  * theme switch, and prints a JSON summary as the last line of stdout.
  *
  * One-time setup (Playwright is not a project dependency on purpose; it is large):
@@ -67,15 +67,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const preview = external ? null : startPreview();
   const browser = await chromium.launch();
   try {
-    // One fresh browser context per screenshot so stored theme/font never leak between shots.
-    async function newPage({ theme = 'light', font = 'sans', viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
+    // One fresh browser context per screenshot so stored theme never leak between shots.
+    async function newPage({ theme = 'light', viewport = { width: 1440, height: 900 }, extra = {} } = {}) {
       const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, ...extra });
-      await ctx.addInitScript(({ theme, font }) => {
+      await ctx.addInitScript((theme) => {
         try {
           localStorage.setItem('portfolio-theme', theme);
-          localStorage.setItem('portfolio-font', font);
         } catch (e) { /* about:blank has no storage; the real navigation does */ }
-      }, { theme, font });
+      }, theme);
       const page = await ctx.newPage();
       page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) summary.console.push(`${m.type()}: ${m.text()}`); });
       page.on('pageerror', (e) => summary.console.push(`pageerror: ${e.message}`));
@@ -93,8 +92,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       if (!up) throw new Error('preview server did not start');
     }
 
-    async function shot(name, { theme = 'light', font = 'sans', hash = '#/', viewport, scroll = 0 } = {}) {
-      const { ctx, page } = await newPage({ theme, font, viewport });
+    async function shot(name, { theme = 'light', hash = '#/', viewport, scroll = 0 } = {}) {
+      const { ctx, page } = await newPage({ theme, viewport });
       await page.goto(BASE + hash, { waitUntil: 'networkidle' });
       await page.waitForTimeout(2600); // let the enter overlay finish and the first frames render
       if (scroll) {
@@ -109,8 +108,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     for (const p of PAGES) await shot(`${p}-light`, { hash: hashFor(p) });
     for (const p of ['home', 'projects', 'info']) await shot(`${p}-dark`, { theme: 'dark', hash: hashFor(p) });
-    await shot('home-mono', { font: 'mono' });
-    await shot('projects-mono-dark', { theme: 'dark', font: 'mono', hash: '#/projects' });
     await shot('home-mobile', { viewport: { width: 390, height: 844 } });
     await shot('projects-mobile', { viewport: { width: 390, height: 844 }, hash: '#/projects' });
     await shot('info-mobile', { viewport: { width: 390, height: 844 }, hash: '#/info' });
@@ -138,10 +135,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.waitForTimeout(1200);
     summary.checks.themeAfterDarkClick = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
     summary.checks.themePersisted = await page.evaluate(() => localStorage.getItem('portfolio-theme'));
-    await page.locator('button', { hasText: /mono/i }).first().click();
-    await page.waitForTimeout(600);
-    summary.checks.fontAfterMonoClick = await page.evaluate(() => document.documentElement.getAttribute('data-font'));
-    await page.screenshot({ path: path.join(OUT, 'after-dark-mono.png') });
+    await page.screenshot({ path: path.join(OUT, 'after-dark.png') });
     await page.goto(BASE + '#/', { waitUntil: 'networkidle' });
     await page.waitForTimeout(2600);
     for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
@@ -157,11 +151,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       return els.some((d) => d.scrollHeight - d.clientHeight > 0);
     });
     {
-      const { ctx, page: sp } = await newPage({ theme: 'dark', font: 'mono' });
+      const { ctx, page: sp } = await newPage({ theme: 'dark' });
       await sp.goto(BASE + '#/', { waitUntil: 'networkidle' });
       await sp.waitForTimeout(1500);
       summary.checks.storedThemeApplied = await sp.evaluate(() => document.documentElement.getAttribute('data-theme'));
-      summary.checks.storedFontApplied = await sp.evaluate(() => document.documentElement.getAttribute('data-font'));
       await ctx.close();
     }
     {

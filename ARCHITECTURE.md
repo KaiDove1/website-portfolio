@@ -4,7 +4,7 @@
 > structure, and update it in the same commit as any structural change (new page, new dependency,
 > new convention). `CLAUDE.md` tells Claude Code to load this file at the start of every session.
 >
-> Last updated: 2026-10-19 (glitch background on; project summaries and screenshot previews on hover; NOK108 Matcha added, Investiverse removed).
+> Last updated: 2026-11-11 (Monospaced mode removed; the theme switch is Light / Dark only).
 
 ## 1. What this is
 
@@ -37,7 +37,7 @@ Old components are still useful as content references: `git show main:src/compon
 | UI | React 19, function components + hooks | Known already; a one-screen site needs nothing heavier (Next/Astro were considered and rejected). |
 | Styling | Tailwind CSS v4 (utility classes in JSX) with tokens in `@theme` | Markup and styling in one file, no jumping between JSX and CSS. Tokens stay in one place. |
 | Background | Three.js 0.186, one full-screen fragment shader | Original GLSL: the glitch scanline orb (`GlitchBackground.js`, current) or the stippled-grain field (`NoiseBackground.js`); the old wireframe is kept as an alternative. |
-| Type | Inter 200/300/400/600 and JetBrains Mono 200/400/600 from Google Fonts | Free; Inter is the closest free geometric sans to the reference, JetBrains Mono powers "Monospaced" mode. |
+| Type | Inter 200/300/400/600 from Google Fonts | Free; Inter is the closest free geometric sans to the reference. |
 | Deploy | `gh-pages` package to GitHub Pages | Same as before; free, no server. |
 | Visual checks | Playwright script in `scripts/` (not a dependency) | Screenshots every page/mode and runs behaviour checks; see §9. |
 
@@ -46,7 +46,7 @@ Design reference notes and measurements: `inspiration.md`, section 3.
 ## 4. Repository layout
 
 ```
-index.html                     Vite entry: meta, pre-paint script that applies the saved theme/font, Google Fonts,
+index.html                     Vite entry: meta, pre-paint script that applies the saved theme, Google Fonts,
                                <div id="root">, loads src/main.jsx
 vite.config.js                 React plugin + Tailwind plugin + base: '/website-portfolio/'
 package.json                   scripts: dev, build, preview, deploy
@@ -57,15 +57,15 @@ src/
   App.jsx                      <ThemeProvider><Shell /></ThemeProvider>
   config.js                    BACKGROUND = 'glitch' | 'noise' | 'icosahedron' | 'none' (currently 'glitch')
   hooks/usePage.js             PAGES, usePage() (page id from the URL hash), pageHref(id)
-  context/ThemeContext.jsx     theme (light|dark) and font (sans|mono) state → <html data-theme data-font>
+  context/ThemeContext.jsx     theme (light|dark) state → <html data-theme>
   context/PreviewContext.jsx   hands Shell's preview setter to pages (useSetPreview)
-  styles/app.css               THE ONLY stylesheet: Tailwind import, color tokens, dark:/mono: variants,
+  styles/app.css               THE ONLY stylesheet: Tailwind import, color tokens, dark: variant,
                                @theme block, base rules, scrollbar-none utility
   content/content.json         All copy and data (§6). Components never hardcode text
   components/
     shell/Shell.jsx            The fixed framed viewport: layers, background mounting, focus handling
     shell/SiteHeader.jsx       Name, label, vertical nav with the active-page dot (top-left)
-    shell/ThemeSwitch.jsx      LIGHT / DARK / MONOSPACED, rotated to read upward in the left gutter
+    shell/ThemeSwitch.jsx      LIGHT / DARK, rotated to read upward in the left gutter
     shell/QuickLinks.jsx       Icon links top-right inside the frame (site.quickLinks), inline SVG icons
     shell/EnterOverlay.jsx     First-load curtain ("Kai Dove  Portfolio") that fades out
     shell/PageOutlet.jsx       Maps page id → page component, cross-fades on change, resets scroll
@@ -86,7 +86,7 @@ ARCHITECTURE.md, CLAUDE.md     This file and the short rules for Claude Code
 
 ## 5. Runtime flow
 
-**Boot.** `index.html` runs a tiny inline script that sets `data-theme` and `data-font` on `<html>` from
+**Boot.** `index.html` runs a tiny inline script that sets `data-theme` on `<html>` from
 localStorage (falling back to the OS color scheme) *before* anything paints, then loads `src/main.jsx` →
 `App.jsx` → `Shell`. StrictMode is on, so effects run twice in dev; anything that creates a resource must
 clean it up (the background classes do).
@@ -95,11 +95,11 @@ clean it up (the background classes do).
 `#/experience`, `#/info`, `#/contact` are the others; anything else falls back to home. Nav links are plain
 anchors to those hashes, so they work as links, in history, and when shared. A `hashchange` event re-renders.
 
-**Theme and font.** `ThemeContext` holds `theme` and `font`, mirrors them to `<html>` attributes, and exposes
-`useTheme()` → `{ theme, isDark, setTheme, toggleTheme, font, isMono, setFont, toggleFont }`. Nothing is written
+**Theme.** `ThemeContext` holds `theme`, mirrors it to `<html data-theme>`, and exposes
+`useTheme()` → `{ theme, isDark, setTheme, toggleTheme }`. Nothing is written
 to localStorage until the visitor clicks a switch; until then the theme follows the OS setting live. CSS reacts
-through the `dark:` and `mono:` variants and the `--surface` / `--ink` tokens; the shader is told separately via
-`setTheme(isDark)` and `setStyle(isMono)` because WebGL cannot read CSS variables.
+through the `dark:` variant and the `--surface` / `--ink` tokens; the shader is told separately via
+`setTheme(isDark)` because WebGL cannot read CSS variables.
 
 **Shell lifecycle.** Shell creates the background class named by `config.BACKGROUND` once, calls `init()`, pauses it
 with `stop()` while the tab is hidden, and `dispose()`s on unmount. After the enter overlay lifts, and on every page
@@ -122,7 +122,7 @@ the top on each change. The nav dot moves to the new page.
 │   │                                             (right-aligned lists,      │    │
 │   │                                              bio or links bottom-right)│    │
 │   └────────────────────────────────────────────────────────────────────────┘    │
-│ LIGHT DARK MONOSPACED reads upward in the left gutter;  © sits in the bottom gutter │
+│ LIGHT DARK reads upward in the left gutter;  © sits in the bottom gutter            │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -152,7 +152,7 @@ Rules, and why they exist:
 ## 7. content.json schema
 
 ```
-site:        { name, label, copyright, enter: { name, word }, theme: { light, dark, mono },
+site:        { name, label, copyright, enter: { name, word }, theme: { light, dark },
                labels: { github, quickLinks },                  // quickLinks = the list's aria-label
                quickLinks: [{ label, href | file, icon }] }     // top-right icons, in display order
 nav:         [{ id: 'home'|'projects'|'experience'|'info'|'contact', label }]
@@ -193,7 +193,7 @@ All classes expose the same lifecycle so `Shell` can mount any of them:
 | `new X(containerEl)` | Binds handlers once so `dispose` removes the same references. |
 | `init()` | Creates the renderer and canvas inside the container, observes the container with `ResizeObserver`, draws one frame, starts the loop. Guards double init and missing WebGL (frame stays empty). |
 | `setTheme(isDark)` | Recolors. Glitch: theme ink over surface per channel. Noise: dark-grey dots on light, light-grey on dark. Wireframe: `0x666666`/`0xcccccc`. |
-| `setStyle(isMono)` | Glitch: bar ends snap to a column grid, no colour split. Noise: samples the field on a 50×50 grid. Wireframe: no-op. |
+| `setStyle(isMono)` | Nothing calls it since Monospaced mode was removed; kept for a future toggle. Glitch: bar ends snap to a column grid, no colour split. Noise: samples the field on a 50×50 grid. Wireframe: no-op. |
 | `start()` / `stop()` | rAF loop control; `start` is idempotent; never runs under `prefers-reduced-motion` (one static frame instead). |
 | `dispose()` | Cancels rAF, disconnects observers, disposes GPU objects, forces context loss, removes the canvas. |
 
@@ -221,7 +221,7 @@ so the grain shimmers subtly. Pixel ratio is capped at 1.5, there are no render 
 - Colors live only in `styles/app.css`: `--surface` and `--ink` per theme, exposed as `bg-surface` / `text-ink`.
   Page components set no colors at all (they inherit white under the blend). Pure white/black utilities are
   allowed only under blend modes (`text-white`, `border-white/50`).
-- `dark:` and `mono:` key off the `<html>` attributes, not the OS, via `@custom-variant` in `app.css`.
+- `dark:` keys off the `<html>` attribute, not the OS, via `@custom-variant` in `app.css`.
 - Arbitrary values are fine (`inset-(--pad)`, `top-[calc(var(--pad)*2)]`, `duration-[900ms]`,
   `[text-box:trim-both_cap_alphabetic]`). Promote a combination to `@utility` in `app.css` after its third use.
 - Tailwind scans `src/` only (`source("../")` in `app.css`), so class-like strings in Markdown or comments at the
@@ -260,12 +260,12 @@ so the grain shimmers subtly. Pixel ratio is capped at 1.5, there are no render 
 | `npm run dev` | Dev server at <http://localhost:5173/website-portfolio/> |
 | `npm run build` | Production bundle in `dist/` (gitignored) |
 | `npm run preview` | Serves `dist/` locally |
-| `node scripts/screenshots.js [name]` | Builds, serves, screenshots every page in light/dark/mono and phone/tablet sizes into `screenshots/<name>/`, clicks through the nav and switches, and prints a JSON summary. One-time setup: `npm install --no-save playwright && npx playwright install chromium`. It is an ES module (`import`, not `require`) because package.json sets `"type": "module"`. |
+| `node scripts/screenshots.js [name]` | Builds, serves, screenshots every page in light/dark and phone/tablet sizes into `screenshots/<name>/`, clicks through the nav and switches, and prints a JSON summary. One-time setup: `npm install --no-save playwright && npx playwright install chromium`. It is an ES module (`import`, not `require`) because package.json sets `"type": "module"`. |
 | `npm run deploy` | Build, then push `dist/` to the `gh-pages` branch. Only when explicitly asked. |
 
 Expected harness checks: one canvas (zero while `BACKGROUND = 'none'`; WebGL "GPU stall due to ReadPixels" console
 warnings come from the screenshots themselves and are harmless), overlay gone, active nav item invisible (dot shown), `#/projects` after
-clicking Projects, dark/mono applied and persisted after clicking, focus reaches the nav after a few Tabs, the
+clicking Projects, dark applied and persisted after clicking, focus reaches the nav after a few Tabs, the
 body never scrolls while the frame does, stored preferences apply on load, one canvas under reduced motion (zero
 while `'none'`), the quick link opens in a new tab, and `quickLinksOverlap` reads `clear` for every page at
 1440×900, 1280×720 and 390×844.
@@ -281,7 +281,7 @@ optimisation is to render it with raw WebGL and drop `three` entirely.
 | Vite scaffold, tokens, theme context | Done 2026-10-14 |
 | Framed shell: frame, masks, header with dot nav, rotated switch, copyright, enter overlay, page transitions | Done 2026-10-15 |
 | Five pages from content.json | Done 2026-10-15 |
-| Original grain-field shader, light/dark/mono | Done 2026-10-15 |
+| Original grain-field shader, light/dark/mono | Done 2026-10-15 (mono removed 2026-11-11) |
 | Screenshot harness and behaviour checks | Done 2026-10-15 |
 | Top-right quick links (GitHub icon) | Done 2026-10-15 |
 | More socials / cool things in `site.quickLinks` (each needs an SVG in `ICONS`) | Owner |
@@ -304,6 +304,7 @@ optimisation is to render it with raw WebGL and drop `three` entirely.
   `config.js` switch. The reference's code is private; this is an independent implementation of the same idea.
 - **2026-10-15. Contact is links only.** The EmailJS form was dropped to match the reference's minimal contact page.
 - **2026-10-15. Monospaced mode** switches the whole site to JetBrains Mono and tells the shader to quantize its field.
+  **Removed 2026-11-11** at Kai's request: the switch is Light / Dark only and JetBrains Mono is no longer loaded.
 - **2026-10-15. Theme follows the OS until the visitor chooses.** Nothing is persisted on first visit.
 - **2026-10-15. Background switched off for now** (`BACKGROUND = 'none'`). Kai wanted a plain frame; the shader
   classes stay in the repo so switching back is one line.
