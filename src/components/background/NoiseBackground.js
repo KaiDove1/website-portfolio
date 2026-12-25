@@ -1,12 +1,11 @@
-import * as THREE from 'three';
-
 /**
  * NoiseBackground: a grainy, slowly drifting blob drawn with one full-screen shader.
  *
  * How it works, in plain language
  * --------------------------------
- * 1. Three.js draws a single rectangle that covers the whole canvas. Nothing is "3D": the
- *    camera and the plane exist only so Three can hand our fragment shader every pixel.
+ * 1. WebGL draws a single triangle big enough to cover the whole canvas. Nothing is "3D": the
+ *    triangle exists only so the GPU hands our fragment shader every pixel. There is no library
+ *    in between; the WebGL calls in this file are the whole renderer.
  * 2. For each pixel the fragment shader computes a DENSITY between 0 and 1: how likely a dot
  *    should land there. The density is a big soft disc (its edge feathered, with a denser band
  *    just inside the rim so an arc reads across the frame), multiplied by low-frequency noise
@@ -24,14 +23,37 @@ import * as THREE from 'three';
  * All noise and hash functions below are written by hand; nothing is imported.
  * The class exposes the same lifecycle as IcosahedronBackground:
  * init / setTheme / setStyle / start / stop / dispose.
- * Subclasses (GlitchBackground) reuse all of it and only override fragmentShader(); the
- * shader receives the uniforms listed at the top of FRAGMENT_SHADER.
+ * Subclasses (GlitchBackground) reuse all of it and only override fragmentShader(), plus
+ * usesPointer() when their shader reacts to the cursor. A shader may declare any of the
+ * uniforms listed in UNIFORMS.
  */
 
+// Everything a shader may declare. A shader that leaves one out simply never receives it.
+const UNIFORMS = [
+  'uTime',       // float  seconds since init
+  'uResolution', // vec2   drawing-buffer size in device pixels
+  'uDark',       // float  0 = light theme, 1 = dark theme
+  'uStyle',      // float  0 = normal, 1 = mono
+  'uSeed',       // float  per-instance offset so reloads differ
+  'uGrain',      // float  device pixels per CSS pixel (1.0 to 1.5)
+  'uPointer',    // vec2   cursor in device pixels, y counted from the bottom like gl_FragCoord
+  'uTear',       // float  0..1, rises while the cursor moves and fades when it rests
+];
+
+const MAX_PIXEL_RATIO = 1.5;  // sharper than this costs GPU time nobody can see in grain
+const FRAME_MS = 1000 / 30;   // draw at most 30 frames a second: nothing here changes faster
+const FRAME_SLACK_MS = 4;     // frame timestamps jitter; without slack some due frames would be skipped
+const TEAR_TRAVEL_PX = 140;   // CSS px the cursor must travel to bring uTear from 0 to 1
+const TEAR_FADE_S = 0.35;     // seconds for uTear to fall to about a third once the cursor rests
+
+// One triangle that overhangs the canvas on two sides; clip space (-1..1) is fully covered.
+const TRIANGLE = new Float32Array([-1, -1, 3, -1, -1, 3]);
+
 const VERTEX_SHADER = /* glsl */ `
+  attribute vec2 position;
   void main() {
-    // The 2x2 plane already spans clip space (-1..1), so no camera math is needed.
-    gl_Position = vec4(position, 1.0);
+    // The corners are already in clip space, so no camera math is needed.
+    gl_Position = vec4(position, 0.0, 1.0);
   }
 `;
 
@@ -149,28 +171,49 @@ ${NOISE_GLSL}
   }
 `;
 
+// Compile one shader; null (and a console message) if the GLSL does not compile.
+function compileShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
+  if (!gl.isContextLost()) console.error(gl.getShaderInfoLog(shader));
+  gl.deleteShader(shader);
+  return null;
+}
+
 class NoiseBackground {
   constructor(container) {
     this.container = container;
-    this.scene = null;
-    this.camera = null;
-    this.renderer = null;
-    this.geometry = null;
-    this.material = null;
-    this.mesh = null;
+    this.canvas = null;
+    this.gl = null;
+    this.program = null; // null whenever there is nothing to draw with (no WebGL, context lost)
+    this.buffer = null;
+    this.uniforms = {};
     this.resizeObserver = null;
     this.rafId = 0;
+    this.lastFrameAt = 0;
+    this.lastRenderAt = 0;
     this.initialized = false;
     this.disposed = false;
     this.startTime = 0;
+    this.pixelRatio = 1;
     this.isDark = false;
     this.isMono = false;
     this.seed = Math.random() * 100;
+    this.pointerX = 0;
+    this.pointerY = 0;
+    this.lastClientX = null;
+    this.lastClientY = null;
+    this.tear = 0;
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // Bind once so dispose() can remove the exact same listener references.
     this.handleResize = this.handleResize.bind(this);
     this.handleMotionChange = this.handleMotionChange.bind(this);
+    this.handlePointerMove = this.handlePointerMove.bind(this);
+    this.handleContextLost = this.handleContextLost.bind(this);
+    this.handleContextRestored = this.handleContextRestored.bind(this);
     this.animate = this.animate.bind(this);
   }
 
@@ -179,44 +222,27 @@ class NoiseBackground {
     this.initialized = true;
     this.disposed = false;
 
-    try {
-      // No antialiasing: a full-screen quad has no edges to smooth, and the grain is meant to be crisp.
-      this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'low-power' });
-    } catch {
-      this.renderer = null; // No WebGL: the frame still renders, just without the grain.
-      return;
-    }
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.renderer.setPixelRatio(pixelRatio);
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.autoClear = true;
-    this.container.appendChild(this.renderer.domElement);
-
-    this.scene = new THREE.Scene();
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-    this.geometry = new THREE.PlaneGeometry(2, 2);
-    this.material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX_SHADER,
-      fragmentShader: this.fragmentShader(),
-      uniforms: {
-        uTime: { value: 0 },
-        uResolution: { value: new THREE.Vector2(1, 1) },
-        uDark: { value: this.isDark ? 1 : 0 },
-        uStyle: { value: this.isMono ? 1 : 0 },
-        uSeed: { value: this.seed },
-        uGrain: { value: pixelRatio }, // one grain cell per CSS pixel
-      },
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
+    const canvas = document.createElement('canvas');
+    // No antialiasing or depth buffer: one flat triangle has no edges to smooth and nothing
+    // behind it, and the grain is meant to be crisp.
+    const gl = canvas.getContext('webgl', {
+      alpha: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power',
     });
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
-    this.mesh.frustumCulled = false;
-    this.scene.add(this.mesh);
+    if (!gl) return; // No WebGL: the frame still renders, just without the grain.
+    this.canvas = canvas;
+    this.gl = gl;
+    if (!this.build()) return; // The shader did not compile: same plain frame.
+
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+    this.container.appendChild(canvas);
 
     this.startTime = performance.now();
-    this.handleResize();
+    this.handleResize(); // sizes the drawing buffer and draws the first frame
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(this.handleResize);
       this.resizeObserver.observe(this.container);
@@ -224,8 +250,8 @@ class NoiseBackground {
       window.addEventListener('resize', this.handleResize);
     }
     this.motionQuery.addEventListener('change', this.handleMotionChange);
+    if (this.usesPointer()) window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
 
-    this.renderFrame(); // Always draw one frame, even when motion is reduced.
     this.start();
   }
 
@@ -234,29 +260,81 @@ class NoiseBackground {
     return FRAGMENT_SHADER;
   }
 
+  // Whether to follow the cursor and feed uPointer / uTear. This field ignores the cursor.
+  usesPointer() {
+    return false;
+  }
+
+  // Compile and link the shaders and set the few bits of GL state the draw call needs.
+  // Runs at init, and again if the browser takes the context away and later hands it back.
+  build() {
+    const gl = this.gl;
+    // Some phone GPUs lack high precision in fragment shaders; fall back if so.
+    const high = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+    const precision = high && high.precision > 0 ? 'highp' : 'mediump';
+
+    const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fragment = compileShader(gl, gl.FRAGMENT_SHADER, `precision ${precision} float;\n${this.fragmentShader()}`);
+    if (!vertex || !fragment) return false;
+
+    const program = gl.createProgram();
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    gl.deleteShader(vertex); // the linked program keeps the compiled code
+    gl.deleteShader(fragment);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (!gl.isContextLost()) console.error(gl.getProgramInfoLog(program));
+      gl.deleteProgram(program);
+      return false;
+    }
+    gl.useProgram(program);
+
+    this.buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, TRIANGLE, gl.STATIC_DRAW);
+    const position = gl.getAttribLocation(program, 'position');
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+
+    // The shader writes plain (not premultiplied) colour plus alpha; this blend turns it into
+    // the premultiplied pixels the browser expects when it lays the canvas over the page.
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0, 0, 0, 0);
+
+    this.uniforms = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
+    this.program = program;
+    return true;
+  }
+
   setTheme(isDark) {
     this.isDark = Boolean(isDark);
-    if (!this.material) return;
-    this.material.uniforms.uDark.value = this.isDark ? 1 : 0;
     if (!this.rafId) this.renderFrame();
   }
 
   setStyle(isMono) {
     this.isMono = Boolean(isMono);
-    if (!this.material) return;
-    this.material.uniforms.uStyle.value = this.isMono ? 1 : 0;
     if (!this.rafId) this.renderFrame();
   }
 
   handleResize() {
-    if (!this.renderer) return;
+    if (!this.program) return;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     if (!width || !height) return;
-    this.renderer.setSize(width, height, false); // CSS owns the canvas box
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.material.uniforms.uResolution.value.copy(size);
-    if (!this.rafId) this.renderFrame();
+    // CSS owns the canvas box; only the drawing buffer is sized here. The pixel ratio is read
+    // every time because browser zoom and moving to another monitor change it.
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    const bufferWidth = Math.floor(width * this.pixelRatio);
+    const bufferHeight = Math.floor(height * this.pixelRatio);
+    if (this.canvas.width !== bufferWidth || this.canvas.height !== bufferHeight) {
+      this.canvas.width = bufferWidth;
+      this.canvas.height = bufferHeight;
+      this.gl.viewport(0, 0, this.gl.drawingBufferWidth, this.gl.drawingBufferHeight);
+    }
+    // Resizing wipes the buffer, so redraw now rather than show a blank frame until the next tick.
+    this.renderFrame();
   }
 
   handleMotionChange() {
@@ -264,24 +342,78 @@ class NoiseBackground {
     else this.start();
   }
 
+  // Cursor position for the shader, and how far it just moved. Touches are ignored (a finger
+  // scrolls, it does not hover), and so is everything while the picture stands still.
+  handlePointerMove(event) {
+    if (!this.rafId || event.pointerType === 'touch') return;
+    const box = this.canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    this.pointerX = ((event.clientX - box.left) / box.width) * this.canvas.width;
+    this.pointerY = ((box.bottom - event.clientY) / box.height) * this.canvas.height;
+    if (this.lastClientX !== null) {
+      const travelled = Math.hypot(event.clientX - this.lastClientX, event.clientY - this.lastClientY);
+      this.tear = Math.min(1, this.tear + travelled / TEAR_TRAVEL_PX);
+    }
+    this.lastClientX = event.clientX;
+    this.lastClientY = event.clientY;
+  }
+
+  handleContextLost(event) {
+    event.preventDefault(); // tells the browser we want the context back when it can give one
+    this.stop();
+    this.program = null;
+    this.buffer = null;
+  }
+
+  handleContextRestored() {
+    if (this.disposed || !this.build()) return;
+    this.handleResize();
+    this.start();
+  }
+
   renderFrame() {
-    if (!this.renderer) return;
-    this.material.uniforms.uTime.value = (performance.now() - this.startTime) / 1000;
-    this.renderer.render(this.scene, this.camera);
+    if (!this.program) return;
+    const gl = this.gl;
+    const now = performance.now();
+
+    // The tear fades by the same share every second, however often frames are drawn.
+    const elapsed = Math.min((now - this.lastRenderAt) / 1000, 0.25);
+    this.lastRenderAt = now;
+    this.tear *= Math.exp(-elapsed / TEAR_FADE_S);
+    if (this.tear < 0.002) this.tear = 0;
+
+    const u = this.uniforms;
+    gl.uniform1f(u.uTime, (now - this.startTime) / 1000);
+    gl.uniform2f(u.uResolution, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniform1f(u.uDark, this.isDark ? 1 : 0);
+    gl.uniform1f(u.uStyle, this.isMono ? 1 : 0);
+    gl.uniform1f(u.uSeed, this.seed);
+    gl.uniform1f(u.uGrain, this.pixelRatio);
+    gl.uniform2f(u.uPointer, this.pointerX, this.pointerY);
+    gl.uniform1f(u.uTear, this.tear);
+
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   start() {
-    if (this.rafId || this.disposed || !this.renderer || this.motionQuery.matches) return;
+    if (this.rafId || this.disposed || !this.program || this.motionQuery.matches) return;
     this.rafId = requestAnimationFrame(this.animate);
   }
 
   stop() {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.rafId = 0;
+    this.tear = 0;
+    this.lastClientX = null;
+    this.lastClientY = null;
   }
 
-  animate() {
+  // Runs on every display refresh but only draws when a 30 fps frame is due.
+  animate(now) {
     this.rafId = requestAnimationFrame(this.animate);
+    if (now - this.lastFrameAt < FRAME_MS - FRAME_SLACK_MS) return;
+    this.lastFrameAt = now;
     this.renderFrame();
   }
 
@@ -293,23 +425,27 @@ class NoiseBackground {
 
     if (this.resizeObserver) this.resizeObserver.disconnect();
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('pointermove', this.handlePointerMove);
     this.motionQuery.removeEventListener('change', this.handleMotionChange);
 
-    if (this.geometry) this.geometry.dispose();
-    if (this.material) this.material.dispose();
-    if (this.renderer) {
-      this.renderer.dispose();
-      this.renderer.forceContextLoss();
-      const canvas = this.renderer.domElement;
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    if (this.canvas) {
+      this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+      this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+      this.canvas.remove();
+    }
+    if (this.gl) {
+      if (this.program) this.gl.deleteProgram(this.program);
+      if (this.buffer) this.gl.deleteBuffer(this.buffer);
+      // Browsers cap how many WebGL contexts a page may hold; hand this one back right away
+      // instead of waiting for garbage collection (matters under React StrictMode and HMR).
+      this.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
 
-    this.scene = null;
-    this.camera = null;
-    this.renderer = null;
-    this.geometry = null;
-    this.material = null;
-    this.mesh = null;
+    this.canvas = null;
+    this.gl = null;
+    this.program = null;
+    this.buffer = null;
+    this.uniforms = {};
     this.resizeObserver = null;
   }
 }

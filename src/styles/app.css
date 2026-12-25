@@ -24,7 +24,7 @@
 @theme inline {
   --color-surface: var(--surface);
   --color-ink: var(--ink);
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease-smooth: cubic-bezier(0.1, 0.4, 0.2, 1);
 }
 
@@ -47,6 +47,34 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-size-adjust: none;
+  }
+}
+
+/* Fade out the top of the in-frame page scroller, so scrolled rows dissolve before they reach
+   the name and the corner icon instead of running through them. The mask belongs to the
+   scroller's box, not its content: it stays put while the page scrolls underneath.
+   Nothing shows above --fade-from; everything shows below --fade-to (both from the top). */
+@utility fade-top {
+  mask-image: linear-gradient(to bottom, transparent var(--fade-from), #000 var(--fade-to));
+}
+
+/* Entrance: a row with `rise` starts transparent and 10px low, then fades up into place once
+   an ancestor carries data-entered="true" (PageOutlet sets it on the page). Each row waits
+   60ms longer than the one before it; its place in the queue is --i, set inline by the page
+   (0 for the first row). With reduced motion the rows simply appear. */
+@utility rise {
+  opacity: 0;
+  translate: 0 10px;
+  transition: opacity 600ms var(--ease-smooth), translate 600ms var(--ease-smooth);
+  transition-delay: calc(var(--i, 0) * 60ms);
+
+  [data-entered="true"] & {
+    opacity: 1;
+    translate: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 

@@ -37,6 +37,12 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    // Phone browsers tint their toolbar from <meta name="theme-color">. index.html sets it per
+    // OS theme; follow the theme actually showing by copying the surface color from app.css.
+    const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+    if (surface) {
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', surface));
+    }
   }, [theme]);
 
   // Follow the OS until the visitor chooses a theme themselves.

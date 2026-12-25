@@ -22,9 +22,14 @@ import NoiseBackground, { NOISE_GLSL } from './NoiseBackground.js';
  *    its contrast. Colours are the theme's ink over its surface, per channel, so the
  *    split edges come out as faint red and cyan fringes and the rest stays grey.
  * 5. The "mono" style snaps bar ends to a coarse column grid and turns the colour split off.
+ * 6. The cursor: while it moves, the rows around it are knocked sideways in pairs and their
+ *    colours split a little wider, as if the cursor dragged through the picture. NoiseBackground
+ *    measures how far the cursor travels and passes that as uTear (0..1); it fades back to
+ *    zero within about a second of the cursor coming to rest, so text is never read through
+ *    a moving background. Touch screens and reduced motion never set it.
  *
- * Lifecycle, resizing, theme/style uniforms and disposal come from NoiseBackground; this
- * class only supplies the fragment shader.
+ * Lifecycle, resizing, the uniforms and disposal come from NoiseBackground; this class only
+ * supplies the fragment shader and asks for the cursor.
  */
 
 const FRAGMENT_SHADER = /* glsl */ `
@@ -34,6 +39,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uStyle;       // 0 = normal, 1 = mono (blocky, no colour split)
   uniform float uSeed;        // per-instance offset so reloads differ
   uniform float uGrain;       // device pixels per CSS pixel (1.0 to 1.5)
+  uniform vec2  uPointer;     // cursor in device pixels, y from the bottom like gl_FragCoord
+  uniform float uTear;        // 0..1, how hard the rows near the cursor tear right now
 
   const float MAX_ALPHA = 0.30;      // strongest ink coverage; keeps text over it legible
   const float ROW_HEIGHT = 6.0;      // CSS px per row (bar + gap)
@@ -48,6 +55,11 @@ const FRAGMENT_SHADER = /* glsl */ `
   const float BLOCK_CHANCE = 0.035;  // share of grid cells that flash during a burst
   const float SPECK_CHANCE = 0.012;  // share of pixels speckled each shimmer step
   const float SHIMMER_RATE = 12.0;   // speckle reseeds per second
+  const float TEAR_REACH_X = 0.30;   // how far left and right of the cursor rows tear (short-side units)
+  const float TEAR_REACH_Y = 0.085;  // ...and how far above and below it
+  const float TEAR_SHIFT = 0.26;     // widest sideways jump of a torn row pair, end to end
+  const float TEAR_SPLIT = 0.022;    // extra RGB offset right at the cursor
+  const float TEAR_RATE = 12.0;      // new random jumps per second while the cursor moves
 
   // Surface and ink greys of app.css (hsl 90% / 10% light, 5% / 95% dark); WebGL cannot
   // read CSS variables, so they are mirrored here.
@@ -101,6 +113,14 @@ ${NOISE_GLSL}
     float tear = step(0.62, hash21(vec2(band, slot + 13.0)));
     x += (hash21(vec2(band, slot + 29.0)) - 0.5) * 0.4 * radius * burst * tear;
 
+    // Cursor tear: a soft-edged patch around the cursor (wide and flat, like the bars) in
+    // which pairs of rows jump sideways. Squared by hand for the same reason as below.
+    vec2 pointer = (uPointer / res - 0.5) * res / shortSide;
+    float reachX = (x - pointer.x) / TEAR_REACH_X;
+    float reachY = (yk - pointer.y) / TEAR_REACH_Y;
+    float nearPointer = uTear * exp(-reachX * reachX - reachY * reachY);
+    x += nearPointer * (hash21(vec2(floor(k / 2.0), floor(t * TEAR_RATE))) - 0.5) * TEAR_SHIFT;
+
     // Tracking band: a soft stripe rolling down the frame that wobbles the rows it covers.
     // (Squared by hand: pow() is undefined for a negative base.)
     float rollT = (uv.y - (1.0 - fract(t / ROLL_PERIOD))) / 0.025;
@@ -111,7 +131,8 @@ ${NOISE_GLSL}
     }
 
     // Chromatic split: red and blue read the bars a little left and right of green.
-    float split = (1.0 - step(0.5, uStyle)) * (SPLIT_BASE + burst * hash21(vec2(slot, 41.0)) * SPLIT_BURST);
+    float split = (1.0 - step(0.5, uStyle))
+      * (SPLIT_BASE + burst * hash21(vec2(slot, 41.0)) * SPLIT_BURST + nearPointer * TEAR_SPLIT);
     vec3 cover = onBar * vec3(
       bars(k, yk, x + split, t, centre, radius),
       bars(k, yk, x, t, centre, radius),
@@ -147,6 +168,10 @@ ${NOISE_GLSL}
 class GlitchBackground extends NoiseBackground {
   fragmentShader() {
     return FRAGMENT_SHADER;
+  }
+
+  usesPointer() {
+    return true;
   }
 }
 

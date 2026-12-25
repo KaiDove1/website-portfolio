@@ -7,23 +7,44 @@ import content from '../../content/content.json';
  * `onLeave` fires the moment the fade starts so the shell can fade its page layer in
  * underneath. With prefers-reduced-motion the curtain never renders at all (the initial
  * phase is already 'gone', so not even one frame of it is painted).
+ * It plays once per visit: the first showing leaves a mark in sessionStorage, which lasts
+ * until the tab is closed, so a reload or a return to the tab goes straight to the page.
  * Text comes from `site.enter`.
  */
 const HOLD_MS = 900;
 const FADE_MS = 700;
+const SEEN_KEY = 'portfolio-entered';
 
 const prefersReducedMotion = () =>
   Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+// Storage can be blocked (private modes, strict settings); then the curtain just plays again.
+const alreadySeen = () => {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const markSeen = () => {
+  try {
+    sessionStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    /* nothing to do */
+  }
+};
+
 export default function EnterOverlay({ onLeave }) {
   // 'shown' -> 'leaving' (fading) -> 'gone' (unmounted)
-  const [phase, setPhase] = useState(() => (prefersReducedMotion() ? 'gone' : 'shown'));
+  const [phase, setPhase] = useState(() => (prefersReducedMotion() || alreadySeen() ? 'gone' : 'shown'));
 
   useEffect(() => {
     if (phase === 'gone') {
       onLeave?.();
       return undefined;
     }
+    markSeen();
     const leave = setTimeout(() => {
       setPhase('leaving');
       onLeave?.();

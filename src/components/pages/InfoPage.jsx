@@ -12,6 +12,7 @@
  * reference makes on phones).
  * Nothing is shown as a heading; each list carries an aria-label from info.headings
  * so screen readers can name the three groups.
+ * Every row enters in turn (`rise`, app.css), counted straight through the three blocks.
  */
 import content from '../../content/content.json';
 import ArrowLink from '../ui/ArrowLink.jsx';
@@ -26,8 +27,8 @@ export default function InfoPage() {
           aria-label={headings.links}
           className="flex flex-col items-end gap-y-[3px] xl:absolute xl:left-[55%] xl:top-[calc(50%-19px)] xl:items-start xl:text-left"
         >
-          {links.map((link) => (
-            <li key={link.label}>
+          {links.map((link, index) => (
+            <li key={link.label} style={{ '--i': index }} className="rise">
               <ArrowLink {...link} />
             </li>
           ))}
@@ -37,8 +38,8 @@ export default function InfoPage() {
           aria-label={headings.skills}
           className="max-w-[calc(100%-120px)] leading-normal xl:max-w-[360px] xl:absolute xl:right-[calc(var(--pad)*2)] xl:top-[calc(var(--pad)*2+125px)] xl:text-right"
         >
-          {skills.map(({ label, items }) => (
-            <div key={label}>
+          {skills.map(({ label, items }, index) => (
+            <div key={label} style={{ '--i': links.length + index }} className="rise">
               <dt className="font-normal">{label}</dt>
               <dd>{items.join(' / ')}</dd>
             </div>
@@ -49,8 +50,8 @@ export default function InfoPage() {
           aria-label={headings.achievements}
           className="max-w-[calc(100%-120px)] leading-normal xl:max-w-none xl:absolute xl:right-[calc(var(--pad)*2)] xl:bottom-[calc(var(--pad)*2)] xl:text-right"
         >
-          {achievements.map(({ title, detail }) => (
-            <li key={title}>
+          {achievements.map(({ title, detail }, index) => (
+            <li key={title} style={{ '--i': links.length + skills.length + index }} className="rise">
               <span className="block font-normal">{detail}</span>
               <span className="block">{title}</span>
             </li>

@@ -3,9 +3,10 @@
     "name": "Kai Dove",
     "label": "AI & Machine Learning Engineer",
     "copyright": "© Kai Dove",
+    "status": "Open to AI and ML roles",
     "enter": { "name": "Kai Dove", "word": "Portfolio" },
     "theme": { "light": "Light", "dark": "Dark" },
-    "labels": { "github": "GitHub", "quickLinks": "Quick links" },
+    "labels": { "github": "GitHub", "demo": "Live site", "close": "Close", "quickLinks": "Quick links" },
     "quickLinks": [
       { "label": "GitHub", "href": "https://github.com/KaiDove1", "icon": "github" }
     ]
@@ -37,7 +38,7 @@
       "name": "NOK108 Matcha",
       "year": "2025",
       "stack": "Next.js, TypeScript, PostgreSQL, Vercel",
-      "summary": "A Charlottesville matcha company I co-founded, serving 7,000+ drinks a month. I built its website and the staff dashboard the team runs on.",
+      "summary": "A Charlottesville matcha company I co-founded, serving 7,000+ drinks a month and ranked on Beli as the #4 new coffee and tea spot in the world, #2 in the U.S. I built its website and the staff dashboard the team runs on.",
       "details": [
         "Built nok108.com and a staff dashboard (Next.js 15, React 19, TypeScript, PostgreSQL/Drizzle, Auth.js, Vercel) with a public schedule, menu, catering inquiries, and an auth-protected admin for scheduling and earnings import."
       ],
@@ -105,7 +106,7 @@
       "id": "portfolio",
       "name": "Portfolio",
       "year": "2026",
-      "stack": "React, Vite, Tailwind CSS, Three.js",
+      "stack": "React, Vite, Tailwind CSS, WebGL",
       "summary": "This site: a framed single page with a WebGL background.",
       "details": [
         "Rebuilt from scratch on Vite and React 19 with Tailwind v4, replacing a Create React App template.",
@@ -118,13 +119,13 @@
   ],
 
   "experience": [
-    { "title": "Co-founder", "org": "NOK108 Matcha", "period": "Oct 2025 – Present", "kind": "work" },
+    { "title": "Co-founder", "org": "NOK108 Matcha", "period": "Oct 2025 – Present", "kind": "work", "note": "Built nok108.com and the staff dashboard the team runs on." },
     { "title": "Junior Software Developer", "org": "LionPro.AI (Lion Federal)", "period": "Aug 2025 – Mar 2026", "kind": "work" },
     { "title": "Software Engineer Intern", "org": "Lion Federal", "period": "May 2025 – Aug 2025", "kind": "work" },
     { "title": "Teaching Assistant", "org": "University of Virginia, Advanced Software Engineering", "period": "Aug 2024 – May 2026", "kind": "work" },
     { "title": "Software Engineer Intern", "org": "Electric On Ramp", "period": "May 2024 – Aug 2024", "kind": "work" },
-    { "title": "Research Assistant", "org": "UVA Medical Image Analysis Lab", "period": "May 2023 – Aug 2023", "kind": "work" },
-    { "title": "B.S. Computer Science", "org": "University of Virginia", "period": "Aug 2022 – May 2026", "kind": "education" },
+    { "title": "Research Assistant", "org": "UVA Medical Image Analysis Lab", "period": "May 2023 – Aug 2023", "kind": "work", "note": "U-Net brain tumor segmentation on annotated MRI scans." },
+    { "title": "B.S. Computer Science", "org": "University of Virginia", "period": "Aug 2022 – May 2026", "kind": "education", "note": "Dean's List, 5 semesters." },
     { "title": "High School Diploma", "org": "Forest Park High School", "period": "Aug 2018 – May 2022", "kind": "education" }
   ],
 
@@ -137,7 +138,7 @@
       { "label": "Resume", "file": "resume.pdf", "download": "Kai_Dove_Resume.pdf" }
     ],
     "achievements": [
-      { "title": "Open Source Contributor", "detail": "Hugging Face Transformers, Jan–Mar 2024" },
+      { "title": "#4 New Coffee & Tea Spot Worldwide", "detail": "NOK108 Matcha on Beli, #2 in the U.S." },
       { "title": "Dean's List", "detail": "University of Virginia, 5 semesters" },
       { "title": "500+ LeetCode Problems", "detail": "Easy, Medium and Hard, ongoing" },
       { "title": "Research Presenter", "detail": "UVA Engineering Symposium, Nov 2023" },
