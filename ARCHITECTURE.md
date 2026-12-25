@@ -4,8 +4,9 @@
 > structure, and update it in the same commit as any structural change (new page, new dependency,
 > new convention). `CLAUDE.md` tells Claude Code to load this file at the start of every session.
 >
-> Last updated: 2026-12-24 (upgrade round: plain-WebGL background with a cursor tear, self-hosted font, share card
-> and tab icon, top fade and scroll thumb, number keys, status line, project write-ups, role notes, row entrance).
+> Last updated: 2026-12-25 (project write-ups rewritten as plain sentences). Before that, 2026-12-24 (upgrade round:
+> plain-WebGL background with a cursor tear, self-hosted font, share card and tab icon, top fade and scroll thumb,
+> number keys, status line, project write-ups, role notes, row entrance).
 
 ## 1. What this is
 
@@ -306,6 +307,9 @@ so the grain shimmers subtly. Pixel ratio is capped at 1.5, there are no render 
 
 **Content**
 - All copy and data in `src/content/content.json` (§7). Adding a page means adding its data first.
+- Project write-ups (`projects[].details`) are plain sentences in the first person ("we" where the work was a
+  team's), one short paragraph per entry. They open under the summary, so they add to it rather than repeat it.
+  They state only what Kai has confirmed: reword freely, but add no claim, number or outcome.
 - Files in `public/` are referenced through `import.meta.env.BASE_URL`, never as a bare `/` path.
 
 **Components**
@@ -380,6 +384,7 @@ the wireframe option, and it is what Vite's "chunk larger than 500 kB" build war
 | Shader backgrounds on plain WebGL (Three.js on demand only), 30 fps cap, cursor tear | Done 2026-12-24 |
 | Self-hosted Inter, tab icon, share card and Open Graph tags | Done 2026-12-24 |
 | Top fade and scroll thumb, number keys, status line, project write-ups, role notes, row entrance, curtain once per visit | Done 2026-12-24 |
+| Project write-ups rewritten as plain sentences | Done 2026-12-25 |
 | Confirm the wording of `site.status`; write `experience[].note` for the roles that have none | Owner |
 
 ## 13. Decision log
@@ -448,6 +453,13 @@ the wireframe option, and it is what Vite's "chunk larger than 500 kB" build war
   wording was a first guess and is Kai's to confirm (§12).
 - **2026-12-24. Rows enter one after another (7B)** instead of the page fading up as a block, and the curtain plays
   once per visit instead of on every load, which had added about 1.5 s to each reload.
+- **2026-12-25. Project write-ups rewritten as plain sentences.** They were résumé bullets ("Engineered…",
+  "Architected…") that nobody saw until 1A put them on the page, and Kai asked for plainer words. Each one was
+  rewritten from the facts already in it. No claim was added, only short definitions of terms (NDVI, the Dice
+  coefficient, embeddings), and filler with nothing behind it ("scalable", "actionable", "enabling data-driven …
+  planning") was dropped. A second reader then checked every sentence against the original, and wording that went
+  past it was pulled back (MedQuery is described as searching, not as writing answers). The rule for future edits
+  is in §9.
 
 ## 14. Known gaps
 
@@ -458,4 +470,5 @@ the wireframe option, and it is what Vite's "chunk larger than 500 kB" build war
 - `experience[].note` is filled for three entries only; the other five show no line until Kai writes one.
 - `site.status` holds a first-guess wording that Kai has not confirmed.
 - The number-key shortcuts cannot be switched off (§9), and the scroll thumb cannot be dragged.
-- `details` paragraphs are shown as written; some still read like résumé bullets rather than sentences.
+- A browser may break a line after any hyphen, so a short name such as U-Net can split across two lines at some
+  widths (the Brain Tumor stack line does on phones).
