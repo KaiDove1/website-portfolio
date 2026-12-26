@@ -52,10 +52,9 @@
       "name": "MedQuery",
       "year": null,
       "stack": "Python, LangChain, GPT-4, FAISS",
-      "summary": "RAG-based semantic search over 500+ PubMed abstracts.",
+      "summary": "Ask a medical research question in plain language and MedQuery searches 500+ PubMed abstracts by meaning, not by keyword.",
       "details": [
-        "Ask about medical research in plain language and MedQuery searches the abstracts by meaning, not by keyword.",
-        "I built it as a retrieval-augmented generation (RAG) tool: a search step finds the relevant passages and the language model works from them. The abstracts are indexed in a FAISS vector database.",
+        "I built it as a retrieval-augmented generation (RAG) tool: a semantic search step finds the relevant passages and the language model works from them. The abstracts are indexed in a FAISS vector database.",
         "The embedding pipeline, built with sentence-transformers to handle medical terminology, turns text into lists of numbers that capture meaning. Splitting the abstracts into chunks by meaning made retrieval more precise than keyword search.",
         "I deployed it on Streamlit Cloud for student users, with response caching and query optimization to keep the search fast."
       ],
@@ -67,10 +66,10 @@
       "name": "Crop Yield Prediction",
       "year": "2024",
       "stack": "Python, TensorFlow, ResNet50, GIS",
-      "summary": "CNN pipeline predicting county-level corn yield from satellite imagery.",
+      "summary": "A deep learning model that predicts each county's corn yield from satellite imagery.",
       "details": [
         "A capstone project, built with a team. The model takes in satellite imagery, elevation, and census data, including NDVI (a vegetation index) and a DEM (a digital elevation model).",
-        "We used ResNet50, a standard image model, with attention pooling, and designed our own way to combine the three kinds of data. We tuned the training settings (Adam optimizer, learning-rate scheduling) and evaluated on counties across Virginia, Maryland, and West Virginia.",
+        "We used ResNet50, a standard image model (a CNN), with attention pooling, and designed our own way to combine the three kinds of data. We tuned the training settings (Adam optimizer, learning-rate scheduling) and evaluated on counties across Virginia, Maryland, and West Virginia.",
         "We also extended the model to classify multiple crop types. At the UVA CS Capstone Showcase we presented the pipeline, which produces crop suitability heatmaps."
       ],
       "demoUrl": "",
@@ -81,10 +80,9 @@
       "name": "Brain Tumor Segmentation",
       "year": "2023",
       "stack": "Python, TensorFlow, U-Net, OpenCV",
-      "summary": "U-Net segmentation on annotated MRI scans at the UVA Medical Image Analysis Lab.",
+      "summary": "A research model that outlines brain tumors in MRI scans, built at the UVA Medical Image Analysis Lab.",
       "details": [
-        "Segmentation means marking exactly which part of a scan is tumor. I implemented the U-Net for it, working from 200 scans annotated by hand.",
-        "On the validation set it beat the baseline on the Dice coefficient, which measures how closely the predicted region overlaps the annotated one.",
+        "I implemented the U-Net model, working from 200 scans annotated by hand. On the validation set it beat the baseline on the Dice coefficient, which measures how closely the predicted region overlaps the annotated one.",
         "I brought the imaging data in through secure APIs with error handling. To help the model cope with different scan settings (imaging protocols), I augmented the training data with rotations, flips, and elastic deformation.",
         "I compared three architectures (U-Net, V-Net, and ResUNet) by their measured performance and presented the results at the UVA Engineering Research Symposium in November 2023."
       ],

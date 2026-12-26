@@ -4,9 +4,9 @@
 > structure, and update it in the same commit as any structural change (new page, new dependency,
 > new convention). `CLAUDE.md` tells Claude Code to load this file at the start of every session.
 >
-> Last updated: 2026-12-25 (project write-ups rewritten as plain sentences). Before that, 2026-12-24 (upgrade round:
-> plain-WebGL background with a cursor tear, self-hosted font, share card and tab icon, top fade and scroll thumb,
-> number keys, status line, project write-ups, role notes, row entrance).
+> Last updated: 2026-12-25 (project write-ups and summaries rewritten in plain words). Before that, 2026-12-24
+> (upgrade round: plain-WebGL background with a cursor tear, self-hosted font, share card and tab icon, top fade and
+> scroll thumb, number keys, status line, project write-ups, role notes, row entrance).
 
 ## 1. What this is
 
@@ -307,6 +307,9 @@ so the grain shimmers subtly. Pixel ratio is capped at 1.5, there are no render 
 
 **Content**
 - All copy and data in `src/content/content.json` (§7). Adding a page means adding its data first.
+- A project's `summary` is one plain sentence saying what the thing is or does, in words a visitor outside the
+  field can follow; it is the first thing read on hover and is always shown on touch screens. Technical names
+  belong in the stack line and the write-up.
 - Project write-ups (`projects[].details`) are plain sentences in the first person ("we" where the work was a
   team's), one short paragraph per entry. They open under the summary, so they add to it rather than repeat it.
   They state only what Kai has confirmed: reword freely, but add no claim, number or outcome.
@@ -384,7 +387,7 @@ the wireframe option, and it is what Vite's "chunk larger than 500 kB" build war
 | Shader backgrounds on plain WebGL (Three.js on demand only), 30 fps cap, cursor tear | Done 2026-12-24 |
 | Self-hosted Inter, tab icon, share card and Open Graph tags | Done 2026-12-24 |
 | Top fade and scroll thumb, number keys, status line, project write-ups, role notes, row entrance, curtain once per visit | Done 2026-12-24 |
-| Project write-ups rewritten as plain sentences | Done 2026-12-25 |
+| Project write-ups and summaries rewritten in plain words | Done 2026-12-25 |
 | Confirm the wording of `site.status`; write `experience[].note` for the roles that have none | Owner |
 
 ## 13. Decision log
@@ -460,6 +463,11 @@ the wireframe option, and it is what Vite's "chunk larger than 500 kB" build war
   planning") was dropped. A second reader then checked every sentence against the original, and wording that went
   past it was pulled back (MedQuery is described as searching, not as writing answers). The rule for future edits
   is in §9.
+- **2026-12-25. Three project summaries rewritten in plain words** (MedQuery, Crop Yield, Brain Tumor). They were
+  labels ("RAG-based semantic search…", "CNN pipeline…", "U-Net segmentation…") and are the first thing a visitor
+  reads. Each now says what the thing does; the terms they dropped stay in the stack line and the write-up. Two
+  write-up openings that the new summaries would have repeated were cut. The other three summaries were already
+  plain and were left alone.
 
 ## 14. Known gaps
 
